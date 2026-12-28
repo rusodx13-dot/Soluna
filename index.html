@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control de tienda de ropa</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono.png">
+<link rel="apple-touch-icon" href="icono.png">
+<meta name="theme-color" content="#6d3fc4">
+<style>
+:root{--bg:#f6f5f8;--card:#fff;--ink:#1f1d26;--mut:#6b6778;--line:#e2dfe8;--acc:#6d3fc4;--acct:#fff;--ok:#18794e;--bad:#c0362c;--warn:#9a6400}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15141a;--card:#1f1d26;--ink:#eeecf3;--mut:#a39fb0;--line:#35323f;--acc:#a983f0;--acct:#17121f;--ok:#5cc998;--bad:#ff8a7f;--warn:#e6b454}}
+:root[data-theme=dark]{--bg:#15141a;--card:#1f1d26;--ink:#eeecf3;--mut:#a39fb0;--line:#35323f;--acc:#a983f0;--acct:#17121f;--ok:#5cc998;--bad:#ff8a7f;--warn:#e6b454}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header,main{max-width:980px;margin:0 auto;padding:12px}h1{font-size:19px;margin:4px 0}h2{font-size:16px;margin:0 0 10px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0}button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+button.p,nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--acct);font-weight:600}button:disabled{opacity:.5}button.s{padding:4px 9px;font-size:13px}
+input,select{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-width:0}
+label{display:block;font-size:12px;color:var(--mut)}section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.kpi b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.kpi span{font-size:12px;color:var(--mut)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--mut)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut)}
+#msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;max-width:90%;z-index:9}
+</style>
+</head>
+<body>
+<form id="fLogin" class="card" hidden style="max-width:420px;margin:40px auto">
+<h2>Control de tienda de ropa</h2>
+<p><label for="lUsuario">Usuario</label><input id="lUsuario" required autocomplete="username" autocapitalize="none" spellcheck="false"></p>
+<p><label for="lClave">Clave</label><input id="lClave" type="password" required autocomplete="current-password"></p>
+<p id="lError" class="bad"></p><button class="p">Entrar</button>
+</form>
+<div id="app" hidden>
+<header>
+<h1>Control de tienda de ropa</h1>
+<div id="estado" class="mut">Cargando datos…</div>
+<nav id="nav"></nav>
+<div style="max-width:220px"><label for="mes">Mes que estás viendo</label><input type="month" id="mes"></div>
+</header>
+<main>
+
+<section id="t-resumen">
+<div class="grid" id="kpis"></div>
+<div class="card" style="margin-top:12px"><h2>Resultado del mes</h2><div class="scroll"><table id="resultado"></table></div></div>
+<div class="card"><h2>Stock bajo</h2><div class="scroll"><table id="bajo"></table></div></div>
+</section>
+
+<section id="t-stock">
+<form class="card" id="fProd"><h2 id="prodTit">Nueva prenda</h2>
+<div class="grid">
+<div><label for="pTipo">Tipo de prenda</label><input id="pTipo" list="tipos" required placeholder="Remera"></div><datalist id="tipos"></datalist>
+<div><label for="pNombre">Modelo (opcional)</label><input id="pNombre"></div>
+<div><label for="pTalle">Talle (varios: S, M, L)</label><input id="pTalle" required></div>
+<div><label for="pColor">Color (varios: negro, blanco)</label><input id="pColor" required></div>
+<div><label for="pCosto">Costo unitario $</label><input id="pCosto" type="number" min="0" step="0.01" required></div>
+<div><label for="pPrecio">Precio de venta $</label><input id="pPrecio" type="number" min="0" step="0.01" required></div>
+<div><label for="pMin">Avisar si quedan</label><input id="pMin" type="number" min="0" value="1"></div>
+<div class="alta"><label for="pCant">Cantidad de cada variante</label><input id="pCant" type="number" min="0" value="0"></div>
+<div class="alta"><label for="pOrigen">Origen del stock</label><select id="pOrigen"><option value="">Ya lo tenía</option><option value="mp">Compra por transferencia de MP</option><option value="efectivo">Compra en efectivo</option></select></div>
+</div>
+<p class="mut" id="sugerido"></p>
+<button class="p" type="submit">Guardar</button> <button type="button" id="pCancel" hidden>Cancelar</button>
+</form>
+<form class="card" id="fCompra"><h2>Reponer o ajustar stock</h2>
+<div class="grid">
+<div><label for="cProd">Prenda</label><select id="cProd" required></select></div>
+<div><label for="cTipo">Movimiento</label><select id="cTipo"><option value="compra">Compra (suma)</option><option value="ajuste">Ajuste (+ o −, sin plata)</option></select></div>
+<div><label for="cFecha">Fecha</label><input type="date" id="cFecha" required></div>
+<div><label for="cCant">Cantidad</label><input type="number" id="cCant" step="1" required></div>
+<div><label for="cCosto">Costo unitario $</label><input type="number" id="cCosto" min="0" step="0.01"></div>
+<div><label for="cMedio">Pagado con</label><select id="cMedio"><option value="mp">Transferencia a Mercado Pago</option><option value="efectivo">Efectivo</option></select></div>
+</div><p><button class="p">Registrar</button></p>
+</form>
+<div class="card"><h2>Stock y márgenes</h2><label for="buscar">Buscar</label><input id="buscar" placeholder="tipo, modelo, talle o color"><div class="scroll"><table id="tStock"></table></div>
+<p class="mut">Margen = ganancia sobre el precio de venta.</p><button id="csvStock" type="button">Descargar stock (CSV)</button></div>
+</section>
+
+<section id="t-ventas">
+<form class="card" id="fVenta"><h2>Nueva venta</h2>
+<div class="grid">
+<div><label for="vFecha">Fecha</label><input type="date" id="vFecha" required></div>
+<div><label for="vProd">Prenda</label><select id="vProd" required></select></div>
+<div><label for="vCant">Cantidad</label><input type="number" id="vCant" min="1" step="1" value="1" required></div>
+<div><label for="vPrecio">Precio unitario $</label><input type="number" id="vPrecio" min="0" step="0.01" required></div>
+<div><label for="vMedio">Cobrado con</label><select id="vMedio"><option value="mp">Transferencia a Mercado Pago</option><option value="efectivo">Efectivo</option></select></div>
+
+</div><p id="vTotal" class="mut"></p><button class="p">Registrar venta</button>
+</form>
+<div class="card"><h2>Ventas del mes</h2><div class="scroll"><table id="tVentas"></table></div><p><button id="csvOps" type="button">Descargar movimientos del mes (CSV)</button></p></div>
+</section>
+
+<section id="t-gastos">
+<form class="card" id="fGasto"><h2>Gasto, retiro o aporte</h2>
+<div class="grid">
+<div><label for="gFecha">Fecha</label><input type="date" id="gFecha" required></div>
+<div><label for="gKind">Tipo</label><select id="gKind"><option value="gasto">Gasto del negocio</option><option value="retiro">Retiro personal</option><option value="aporte">Aporte de dinero</option></select></div>
+<div><label for="gCat">Categoría</label><select id="gCat"><option>Envíos</option><option>Packaging</option><option>Publicidad</option><option>Alquiler / feria</option><option>Servicios</option><option>Impuestos</option><option>Comisiones</option><option>Otros</option></select></div>
+<div><label for="gDet">Detalle</label><input id="gDet"></div>
+<div><label for="gMonto">Monto $</label><input type="number" id="gMonto" min="0.01" step="0.01" required></div>
+<div><label for="gMedio">Medio</label><select id="gMedio"><option value="mp">Transferencia a Mercado Pago</option><option value="efectivo">Efectivo</option></select></div>
+</div><p class="mut">Retiros y aportes mueven plata pero no cambian la ganancia.</p><button class="p">Registrar</button>
+</form>
+<div class="card"><h2>Compras, gastos y retiros del mes</h2><div class="scroll"><table id="tGastos"></table></div></div>
+</section>
+
+<section id="t-mp">
+<div class="grid" id="mpKpis"></div>
+<form class="card" id="fMp" style="margin-top:12px"><h2>Cargar movimiento de Mercado Pago</h2>
+<div class="grid">
+<div><label for="mFecha">Fecha</label><input type="date" id="mFecha" required></div>
+<div><label for="mSigno">Tipo</label><select id="mSigno"><option value="1">Entró plata</option><option value="-1">Salió plata</option></select></div>
+<div><label for="mMonto">Monto $ (lo que muestra MP)</label><input type="number" id="mMonto" min="0.01" step="0.01" required></div>
+<div><label for="mDet">Detalle</label><input id="mDet"></div>
+</div><p><button class="p">Cargar</button></p><p class="mut">Si coincide con una sola operación (mismo monto, hasta 3 días de diferencia), se vincula sola.</p>
+</form>
+<div class="card"><h2>En la app pero sin ver en Mercado Pago</h2><div class="scroll"><table id="tPend"></table></div></div>
+<div class="card"><h2>Movimientos de Mercado Pago</h2><p class="mut">Se muestran los pendientes y los del mes elegido.</p><div class="scroll"><table id="tMp"></table></div></div>
+</section>
+
+<section id="t-ajustes">
+<form class="card" id="fCfg"><h2>Ajustes</h2>
+<div class="grid">
+<div><label for="sMargen">Margen que querés lograr %</label><input type="number" id="sMargen" min="0" max="99" step="0.1"></div>
+<div><label for="sSaldo">Saldo de MP antes de empezar $</label><input type="number" id="sSaldo" step="0.01"></div>
+</div><button class="p">Guardar ajustes</button> <button type="button" id="bSalir">Cerrar sesión en este dispositivo</button>
+</form>
+</section>
+</main>
+</div>
+<div id="msg" role="status"></div>
+<script>
+const $=id=>document.getElementById(id);
+const S={productos:[],ops:[],mp:[],cfg:{margen:50,saldo:0}};
+let db=null,editId=null,armado=null,ready=new Set(),cached=new Set();
+const money=n=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2}).format(n||0);
+const pct=n=>isFinite(n)?n.toFixed(1)+'%':'—';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=id=>parseFloat($(id).value)||0;
+const hoy=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const fdate=f=>f?f.split('-').reverse().join('/'):'';
+const byFecha=(a,b)=>b.fecha.localeCompare(a.fecha);
+const enMes=x=>x.fecha.startsWith($('mes').value);
+const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
+const prod=id=>S.productos.find(p=>p.id===id);
+const nombre=p=>p?[p.tipo,p.nombre,p.talle,p.color].filter(Boolean).join(' · '):'(prenda borrada)';
+const stock=id=>sum(S.ops.filter(o=>o.prodId===id),o=>o.kind==='venta'?-o.cant:(o.cant||0));
+const LABEL={venta:'Venta',compra:'Compra',gasto:'Gasto',retiro:'Retiro',aporte:'Aporte',ajuste:'Ajuste',inicial:'Stock inicial'};
+const desc=o=>o.prodId?(o.cant+' × '+nombre(prod(o.prodId))):[o.categoria,o.detalle].filter(Boolean).join(' · ')||LABEL[o.kind];
+/* efecto de la operación sobre la cuenta MP */
+const netoMp=o=>o.medio!=='mp'?0:o.kind==='venta'?o.monto:o.kind==='aporte'?o.monto:['compra','gasto','retiro'].includes(o.kind)?-o.monto:0;
+const ids=m=>m.opIds||[];
+const linked=()=>new Set(S.mp.flatMap(ids));
+/* las variantes compradas juntas (mismo lote) se pagan con un solo movimiento */
+const resumen=l=>l.length>1?`${l.length} variantes · ${[...new Set(l.map(o=>prod(o.prodId)?.tipo||''))].join(', ')} (${sum(l,o=>o.cant)} u.)`:desc(l[0]);
+const pendientes=()=>{const l=linked(),g=new Map();for(const o of S.ops){if(netoMp(o)===0||l.has(o.id))continue;const k=o.lote||o.id;if(!g.has(k))g.set(k,[]);g.get(k).push(o)}
+ return [...g].map(([id,ops])=>({id,ops,fecha:ops[0].fecha,tipo:LABEL[ops[0].kind],neto:sum(ops,netoMp),det:resumen(ops)}))};
+const dias=(a,b)=>Math.abs(new Date(a)-new Date(b))/864e5;
+
+function msg(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(m.t);m.t=setTimeout(()=>m.style.display='none',3500)}
+async function guardar(fn,ok){if(!db||ready.size<4){msg('Todavía no se cargaron los datos.');return false}
+ try{await fn();if(ok)msg(ok);return true}catch(e){msg(e.code==='quota_exceeded'?'Se llenó el espacio de datos.':'No se pudo guardar. Probá de nuevo.');return false}}
+const nuevo=(col,data)=>db.collection(col).add(data);
+function onSubmit(id,fn){$(id).addEventListener('submit',async e=>{e.preventDefault();const b=e.submitter||e.target.querySelector('button');b.disabled=true;try{await fn()}finally{b.disabled=false}})}
+
+const tabs=[['resumen','Resumen'],['ventas','Ventas'],['stock','Stock'],['gastos','Gastos'],['mp','Mercado Pago'],['ajustes','Ajustes']];
+function ir(t){if(!tabs.some(x=>x[0]===t))t='resumen';document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));
+ $('nav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t))}
+$('nav').innerHTML=tabs.map(t=>`<button type="button" data-t="${t[0]}">${t[1]}</button>`).join('');
+$('nav').onclick=e=>{const t=e.target.dataset.t;if(t){ir(t);try{history.replaceState(null,'','#'+t)}catch(_){}}};
+addEventListener('hashchange',()=>ir(location.hash.slice(1)));
+
+const tabla=(id,head,rows,vacio)=>{$(id).innerHTML=rows.length?`<tr>${head.map(h=>`<th${h[0]==='>'?' class="n"':''}>${h.replace('>','')}</th>`).join('')}</tr>`+rows.join(''):`<tr><td class="mut">${vacio}</td></tr>`};
+const btn=(a,id,t)=>`<button type="button" class="s" data-a="${a}" data-id="${esc(id)}">${armado===a+id?'¿Seguro?':t}</button>`;
+const kpi=(t,v,c='')=>`<div class="kpi"><span>${t}</span><b class="${c}">${v}</b></div>`;
+function opciones(id,list){const s=$(id),v=s.value;const h='<option value="">Elegí una prenda</option>'+list.map(p=>`<option value="${esc(p.id)}">${esc(nombre(p))} (${stock(p.id)})</option>`).join('');if(s.innerHTML!==h){s.innerHTML=h;s.value=v}}
+
+function render(){
+ const prods=[...S.productos].sort((a,b)=>nombre(a).localeCompare(nombre(b)));
+ const ops=S.ops.filter(enMes).sort(byFecha);
+ const ventas=ops.filter(o=>o.kind==='venta'),gastos=ops.filter(o=>o.kind==='gasto');
+ const tv=sum(ventas,o=>o.monto),cmv=sum(ventas,o=>o.cant*o.costoUnit),tg=sum(gastos,o=>o.monto),neta=tv-cmv-tg;
+ const valCosto=sum(prods,p=>Math.max(stock(p.id),0)*p.costo),valVenta=sum(prods,p=>Math.max(stock(p.id),0)*p.precio);
+ $('kpis').innerHTML=kpi('Ventas del mes',money(tv))+kpi('Ganancia neta del mes',money(neta),neta<0?'bad':'ok')+kpi('Margen neto',pct(tv?neta/tv*100:NaN))+kpi('Unidades vendidas',sum(ventas,o=>o.cant))+kpi('Stock valuado al costo',money(valCosto))+kpi('Stock a precio de venta',money(valVenta));
+ $('resultado').innerHTML=[['Ventas',tv],['− Costo de lo vendido',-cmv],['= Ganancia bruta',tv-cmv],['− Gastos del negocio',-tg],['= Ganancia neta',neta]].map(r=>`<tr><td>${r[0]}</td><td class="n">${money(r[1])}</td></tr>`).join('');
+ tabla('bajo',['Prenda','>Quedan'],prods.filter(p=>stock(p.id)<=p.minimo).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n ${stock(p.id)<=0?'bad':'warn'}">${stock(p.id)}</td></tr>`),'No hay prendas con stock bajo.');
+ const q=$('buscar').value.toLowerCase();
+ tabla('tStock',['Prenda','>Stock','>Costo','>Precio','>Ganancia','>Margen',''],prods.filter(p=>nombre(p).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n">${stock(p.id)}</td><td class="n">${money(p.costo)}</td><td class="n">${money(p.precio)}</td><td class="n">${money(p.precio-p.costo)}</td><td class="n">${pct((p.precio-p.costo)/p.precio*100)}</td><td>${btn('edit',p.id,'Editar')} ${btn('delProd',p.id,'Borrar')}</td></tr>`),'Todavía no hay prendas cargadas.');
+ $('tipos').innerHTML=[...new Set(prods.map(p=>p.tipo))].map(t=>`<option value="${esc(t)}">`).join('');
+ opciones('vProd',prods);opciones('cProd',prods);
+ tabla('tVentas',['Fecha','Detalle','Medio','>Total','>Ganancia',''],ventas.map(o=>`<tr><td>${fdate(o.fecha)}</td><td>${esc(desc(o))}</td><td>${o.medio==='mp'?'Transferencia':'Efectivo'}</td><td class="n">${money(o.monto)}</td><td class="n">${money(o.monto-o.cant*o.costoUnit)}</td><td>${btn('delOp',o.id,'Anular')}</td></tr>`),'Sin ventas este mes.');
+ tabla('tGastos',['Fecha','Tipo','Detalle','Medio','>Monto',''],ops.filter(o=>o.kind!=='venta').map(o=>`<tr><td>${fdate(o.fecha)}</td><td>${LABEL[o.kind]}</td><td>${esc(desc(o))}</td><td>${o.medio==='mp'?'Transferencia':o.medio?'Efectivo':'—'}</td><td class="n">${o.monto?money(o.monto):'—'}</td><td>${btn('delOp',o.id,'Anular')}</td></tr>`),'Sin movimientos este mes.');
+ const real=S.cfg.saldo+sum(S.mp,m=>m.monto),app=S.cfg.saldo+sum(S.ops,netoMp),dif=Math.round((real-app)*100)/100,pend=pendientes().sort(byFecha);
+ const sinV=S.mp.filter(m=>!ids(m).length);
+ $('mpKpis').innerHTML=kpi('Saldo según movimientos de MP',money(real))+kpi('Saldo según la app',money(app))+kpi('Diferencia',money(dif),dif?'bad':'ok')+kpi('Sin conciliar (MP / app)',sinV.length+' / '+pend.length,sinV.length||pend.length?'warn':'ok');
+ tabla('tPend',['Fecha','Tipo','Detalle','>Debería verse en MP',''],pend.map(o=>`<tr><td>${fdate(o.fecha)}</td><td>${o.tipo}</td><td>${esc(o.det)}</td><td class="n">${money(o.neto)}</td><td>${btn('visto',o.id,'Ya está en MP')}</td></tr>`),'Todo lo pagado o cobrado con MP está conciliado.');
+ const sel={};$('tMp').querySelectorAll('select').forEach(s=>sel[s.dataset.id]=s.value);
+ tabla('tMp',['Fecha','Detalle','>Monto','Estado',''],S.mp.filter(m=>!ids(m).length||enMes(m)).sort(byFecha).map(m=>{
+  const mias=S.ops.filter(o=>ids(m).includes(o.id)),resto=m.monto-sum(mias,netoMp),difiere=Math.abs(resto)>0.01;
+  const cand=pend.filter(o=>Math.sign(o.neto)===Math.sign(m.monto)).sort((a,b)=>Math.abs(a.neto-resto)-Math.abs(b.neto-resto));
+  const elegir=cand.length?`<select data-id="${esc(m.id)}" aria-label="Operación a vincular" style="width:230px">${cand.map(o=>`<option value="${esc(o.id)}">${money(o.neto)} · ${fdate(o.fecha)} · ${esc(o.det)}</option>`).join('')}</select> ${btn('vinc',m.id,mias.length?'Sumar':'Vincular')} `:'';
+  let est;
+  if(mias.length)est=`<span class="${difiere?'warn':'ok'}">✓ ${LABEL[mias[0].kind]}: ${esc(resumen(mias))}${difiere?' (difiere '+money(resto)+')':''}</span> ${difiere?elegir:''}${btn('desv',m.id,'Desvincular')}`;
+  else est=(elegir||'<span class="warn">Pendiente</span> ')+(m.monto<0?btn('aGasto',m.id,'Anotar como gasto'):'');
+  return `<tr><td>${fdate(m.fecha)}</td><td>${esc(m.detalle)}</td><td class="n">${money(m.monto)}</td><td>${est}</td><td>${btn('delMp',m.id,'Borrar')}</td></tr>`}),'Todavía no cargaste movimientos.');
+ $('tMp').querySelectorAll('select').forEach(s=>{if(sel[s.dataset.id])s.value=sel[s.dataset.id];if(!s.value)s.selectedIndex=0});
+}
+
+/* acciones de las tablas */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const {a,id}=b.dataset;
+ if(['delProd','delOp','delMp','desv'].includes(a)&&armado!==a+id){armado=a+id;render();setTimeout(()=>{if(armado===a+id){armado=null;render()}},4000);return}
+ armado=null;
+ if(a==='edit'){const p=prod(id);editId=id;$('prodTit').textContent='Editar prenda';$('pCancel').hidden=false;document.querySelectorAll('.alta').forEach(x=>x.hidden=true);
+  for(const [f,k] of [['pTipo','tipo'],['pNombre','nombre'],['pTalle','talle'],['pColor','color'],['pCosto','costo'],['pPrecio','precio'],['pMin','minimo']])$(f).value=p[k];$('fProd').scrollIntoView({behavior:'smooth'});return}
+ if(a==='delProd'){const rel=S.ops.filter(o=>o.prodId===id);if(rel.some(o=>o.kind!=='inicial')){msg('Tiene ventas o compras. Anulalas primero.');render();return}
+  await guardar(async()=>{for(const o of rel)await db.doc('ops/'+o.id).delete();await db.doc('productos/'+id).delete()},'Prenda borrada')}
+ if(a==='delOp')await guardar(async()=>{for(const m of S.mp.filter(m=>ids(m).includes(id)))await db.doc('mp/'+m.id).update({opIds:ids(m).filter(x=>x!==id)});await db.doc('ops/'+id).delete()},'Anulado');
+ if(a==='delMp')await guardar(()=>db.doc('mp/'+id).delete(),'Movimiento borrado');
+ if(a==='desv')await guardar(()=>db.doc('mp/'+id).update({opIds:[]}));
+ if(a==='vinc'){const s=b.parentElement.querySelector('select');const g=pendientes().find(x=>x.id===s.value),m=S.mp.find(x=>x.id===id);if(g)await guardar(()=>db.doc('mp/'+id).update({opIds:[...ids(m),...g.ops.map(o=>o.id)]}),'Vinculado')}
+ if(a==='visto'){const g=pendientes().find(x=>x.id===id);if(g){b.disabled=true;await guardar(()=>nuevo('mp',{fecha:g.fecha,monto:g.neto,detalle:g.det,opIds:g.ops.map(o=>o.id)}),'Conciliado')}}
+ if(a==='aGasto'){const m=S.mp.find(x=>x.id===id);b.disabled=true;await guardar(async()=>{const r=await nuevo('ops',{kind:'gasto',fecha:m.fecha,monto:-m.monto,medio:'mp',categoria:'Otros',detalle:m.detalle});await db.doc('mp/'+id).update({opIds:[r.id]})},'Anotado como gasto')}
+ render();
+});
+
+function limpiarProd(){editId=null;$('fProd').reset();$('prodTit').textContent='Nueva prenda';$('pCancel').hidden=true;$('sugerido').textContent='';document.querySelectorAll('.alta').forEach(x=>x.hidden=false)}
+$('pCancel').onclick=limpiarProd;
+$('pCosto').oninput=()=>{const d=1-S.cfg.margen/100,c=num('pCosto');$('sugerido').textContent=c&&d>0?`Precio sugerido para ${S.cfg.margen}% de margen: ${money(c/d)}`:''};
+onSubmit('fProd',async()=>{const base={tipo:$('pTipo').value.trim(),nombre:$('pNombre').value.trim(),costo:num('pCosto'),precio:num('pPrecio'),minimo:num('pMin')};
+ if(editId){if(await guardar(()=>db.doc('productos/'+editId).update({...base,talle:$('pTalle').value.trim(),color:$('pColor').value.trim()}),'Cambios guardados'))limpiarProd();return}
+ const lista=id=>$(id).value.split(',').map(x=>x.trim()).filter(Boolean),cant=num('pCant'),medio=$('pOrigen').value,lote='l'+Date.now();let rep=0;
+ const ok=await guardar(async()=>{for(const talle of lista('pTalle'))for(const color of lista('pColor')){
+  if(S.productos.some(p=>[p.tipo,p.nombre,p.talle,p.color].join('|').toLowerCase()===[base.tipo,base.nombre,talle,color].join('|').toLowerCase())){rep++;continue}
+  const r=await nuevo('productos',{...base,talle,color});
+  if(cant>0)await nuevo('ops',{kind:medio?'compra':'inicial',fecha:hoy(),prodId:r.id,cant,costoUnit:base.costo,monto:medio?cant*base.costo:0,medio,lote})}});
+ if(ok){msg(rep?`Guardado. ${rep} ya existían: reponelas abajo.`:'Prenda guardada');limpiarProd()}});
+$('cProd').onchange=()=>{const p=prod($('cProd').value);if(p)$('cCosto').value=p.costo};
+onSubmit('fCompra',async()=>{const id=$('cProd').value,kind=$('cTipo').value,cant=num('cCant'),costo=num('cCosto');
+ if(!cant||!Number.isInteger(cant)||(kind==='compra'&&cant<0)){msg('Revisá la cantidad.');return}
+ const ok=await guardar(async()=>{await nuevo('ops',{kind,fecha:$('cFecha').value,prodId:id,cant,costoUnit:costo,monto:kind==='compra'?cant*costo:0,medio:kind==='compra'?$('cMedio').value:''});
+  if(kind==='compra')await db.doc('productos/'+id).update({costo})},'Stock actualizado');
+ if(ok){$('cCant').value='';$('cProd').value='';$('cCosto').value=''}});
+function totalVenta(){$('vTotal').textContent='Total '+money(num('vCant')*num('vPrecio'))}
+$('vProd').onchange=()=>{const p=prod($('vProd').value);$('vPrecio').value=p?p.precio:'';totalVenta()};
+['vCant','vPrecio'].forEach(i=>$(i).addEventListener('input',totalVenta));
+onSubmit('fVenta',async()=>{const p=prod($('vProd').value),cant=num('vCant');if(!p)return;
+ if(cant>stock(p.id)){msg(`Solo quedan ${stock(p.id)}. Cargá stock primero.`);return}
+ const ok=await guardar(()=>nuevo('ops',{kind:'venta',fecha:$('vFecha').value,prodId:p.id,cant,costoUnit:p.costo,monto:cant*num('vPrecio'),medio:$('vMedio').value}),'Venta registrada');
+ if(ok){$('vProd').value='';$('vPrecio').value='';$('vCant').value=1;$('vTotal').textContent=''}});
+onSubmit('fGasto',async()=>{const kind=$('gKind').value;const ok=await guardar(()=>nuevo('ops',{kind,fecha:$('gFecha').value,monto:num('gMonto'),medio:$('gMedio').value,categoria:kind==='gasto'?$('gCat').value:'',detalle:$('gDet').value.trim()}),'Registrado');
+ if(ok){$('gMonto').value='';$('gDet').value=''}});
+$('gKind').onchange=()=>$('gCat').disabled=$('gKind').value!=='gasto';
+onSubmit('fMp',async()=>{const monto=num('mMonto')*+$('mSigno').value,fecha=$('mFecha').value;
+ const c=pendientes().filter(o=>Math.abs(o.neto-monto)<=1&&dias(o.fecha,fecha)<=3);
+ const ok=await guardar(()=>nuevo('mp',{fecha,monto,detalle:$('mDet').value.trim(),opIds:c.length===1?c[0].ops.map(o=>o.id):[]}),c.length===1?'Cargado y conciliado':'Cargado, queda pendiente');
+ if(ok){$('mMonto').value='';$('mDet').value=''}});
+onSubmit('fCfg',async()=>{await guardar(()=>db.doc('config/general').set({margen:num('sMargen'),saldo:num('sSaldo')}),'Ajustes guardados')});
+
+function bajar(filename,rows){
+ const cel=v=>{if(typeof v==='number')return String(v).replace('.',',');let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cel).join(';')).join('\r\n')],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('csvStock').onclick=()=>bajar('stock.csv',[['Tipo','Modelo','Talle','Color','Stock','Costo','Precio'],...S.productos.map(p=>[p.tipo,p.nombre,p.talle,p.color,stock(p.id),p.costo,p.precio])]);
+$('csvOps').onclick=()=>bajar('movimientos-'+$('mes').value+'.csv',[['Fecha','Tipo','Detalle','Medio','Monto'],...S.ops.filter(enMes).sort(byFecha).map(o=>[fdate(o.fecha),LABEL[o.kind],desc(o),o.medio==='mp'?'Transferencia':o.medio,o.monto||0])]);
+
+$('mes').value=hoy().slice(0,7);$('mes').onchange=()=>{if(!$('mes').value)$('mes').value=hoy().slice(0,7);render()};
+$('buscar').oninput=render;
+['vFecha','cFecha','gFecha','mFecha'].forEach(i=>$(i).value=hoy());
+ir(location.hash.slice(1));render();
+
+/* ---------- Conexión con la planilla (Apps Script) ---------- */
+const URL_API='https://script.google.com/macros/s/AKfycbxH_AUsroTZv-sZ-vxv1p-BmHu79QEiN3QUXwJjjZf0qdCArGZN2dIAZpemx0laOg2d/exec'; /* <-- pegá entre las comillas la dirección /exec del Apps Script. Las claves NO van acá. */
+const leer=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(_){return d}};
+const grabar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
+let acceso=leer('tienda.acceso',null);if(acceso&&!acceso.usuario)acceso=null;
+let cola=leer('tienda.cola',[]),servidor=null,enviando=false,pidiendo=false;
+
+async function api(cuerpo){
+ const r=await fetch(URL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({usuario:acceso.usuario,clave:acceso.clave,...cuerpo})});
+ const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{code:j.error});return j}
+
+/* lo que se ve = datos de la planilla + cambios todavía sin enviar */
+function aplicar(){
+ const d=JSON.parse(JSON.stringify(servidor||{productos:[],ops:[],mp:[],config:[]}));
+ for(const c of cola){const l=d[c.col],i=l.findIndex(x=>x.id===c.id);
+  if(c.accion==='delete'){if(i>=0)l.splice(i,1)}
+  else if(c.accion==='set'){if(i>=0)l[i]={id:c.id,...c.data};else l.push({id:c.id,...c.data})}
+  else if(i>=0)Object.assign(l[i],c.data)}
+ S.productos=d.productos;S.ops=d.ops;S.mp=d.mp;
+ const g=d.config.find(x=>x.id==='general');if(g)S.cfg={margen:g.margen,saldo:g.saldo};
+ for(const [i,k] of [['sMargen','margen'],['sSaldo','saldo']])if(document.activeElement!==$(i))$(i).value=S.cfg[k];
+ render()}
+
+function estado(t){$('estado').textContent=(acceso?acceso.usuario+' · ':'')+(t??(cola.length?`Guardando ${cola.length} cambio(s)…`:'Datos sincronizados'))}
+
+async function enviar(){
+ if(enviando||!cola.length||!servidor)return;enviando=true;
+ try{while(cola.length){const lote=cola.slice(0,50);await api({accion:'guardar',cambios:lote});
+   /* pasan a la copia del servidor */
+   const resto=cola.slice(lote.length);cola=lote;aplicar();servidor={productos:S.productos,ops:S.ops,mp:S.mp,config:[{id:'general',...S.cfg}]};cola=resto;grabar('tienda.cola',cola)}
+  estado()}
+ catch(e){estado(e.code==='clave'?'El usuario o la clave ya no son válidos.':`Sin conexión: ${cola.length} cambio(s) guardados en este dispositivo, se envían solos.`);if(e.code==='clave')salir()}
+ finally{enviando=false}}
+
+async function actualizar(){
+ if(pidiendo||enviando)return;if(cola.length)return enviar();pidiendo=true;
+ try{const j=await api({accion:'leer'});if(!cola.length&&!enviando){servidor=j.datos;aplicar()}ready=new Set([1,2,3,4]);estado()}
+ catch(e){if(e.code==='clave'){salir();return}estado(servidor?'Sin conexión: puede estar desactualizado.':'No se pudo conectar. Reintentando…')}
+ finally{pidiendo=false}}
+
+const encolar=(accion,col,id,data)=>{cola.push({accion,col,id,data});grabar('tienda.cola',cola);aplicar();estado();enviar()};
+const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+db={
+ doc:p=>{const [col,id]=p.split('/');return{set:async d=>encolar('set',col,id,d),update:async d=>encolar('update',col,id,d),delete:async()=>encolar('delete',col,id)}},
+ collection:col=>({add:async d=>{const id=nuevoId();encolar('set',col,id,d);return{id}}})
+};
+
+function salir(){grabar('tienda.acceso',null);acceso=null;$('app').hidden=true;$('fLogin').hidden=false;$('lError').textContent='Ingresá de nuevo.'}
+async function entrar(){
+ $('fLogin').hidden=true;$('app').hidden=false;estado('Cargando datos…');await actualizar();enviar()}
+onSubmit('fLogin',async()=>{
+ if(!URL_API){$('lError').textContent='Falta cargar la dirección del Apps Script en index.html.';return}
+ acceso={usuario:$('lUsuario').value.trim().toLowerCase(),clave:$('lClave').value};$('lError').textContent='';
+ try{const j=await api({accion:'leer'});servidor=j.datos;ready=new Set([1,2,3,4]);grabar('tienda.acceso',acceso);$('lClave').value='';aplicar();entrar()}
+ catch(e){$('lError').textContent=e.code==='clave'?'Usuario o clave incorrectos.':'No se pudo conectar. Probá de nuevo en un momento.';acceso=null}});
+$('bSalir').onclick=()=>{if(cola.length){msg('Esperá a que se guarden los cambios.');return}salir()};
+if(acceso){entrar()}else{$('fLogin').hidden=false}
+setInterval(()=>{if(acceso&&!document.hidden)actualizar()},30000);
+addEventListener('focus',()=>{if(acceso)actualizar()});
+addEventListener('online',()=>{if(acceso)actualizar()});
+</script>
+</body>
+</html>
