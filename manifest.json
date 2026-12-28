@@ -1,1 +1,1 @@
-{"name":"Soluna","short_name":"Soluna","start_url":"./","display":"standalone","background_color":"#f6f5f8","theme_color":"#6d3fc4","icons":[{"src":"icono.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Soluna","short_name":"Soluna","start_url":"./","display":"standalone","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icono.png?v=2","sizes":"512x512","type":"image/png"}]}

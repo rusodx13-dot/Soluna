@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Soluna</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icono.png">
-<link rel="apple-touch-icon" href="icono.png">
-<meta name="theme-color" content="#6d3fc4">
+<link rel="icon" href="icono.png?v=2">
+<link rel="apple-touch-icon" href="icono.png?v=2">
+<meta name="theme-color" content="#ffffff">
 <style>
-:root{--bg:#f6f5f8;--card:#fff;--ink:#1f1d26;--mut:#6b6778;--line:#e2dfe8;--acc:#6d3fc4;--acct:#fff;--ok:#18794e;--bad:#c0362c;--warn:#9a6400}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15141a;--card:#1f1d26;--ink:#eeecf3;--mut:#a39fb0;--line:#35323f;--acc:#a983f0;--acct:#17121f;--ok:#5cc998;--bad:#ff8a7f;--warn:#e6b454}}
-:root[data-theme=dark]{--bg:#15141a;--card:#1f1d26;--ink:#eeecf3;--mut:#a39fb0;--line:#35323f;--acc:#a983f0;--acct:#17121f;--ok:#5cc998;--bad:#ff8a7f;--warn:#e6b454}
+:root{--bg:#f6f5f8;--card:#fff;--ink:#1f1d26;--mut:#6b6778;--line:#e2dfe8;--acc:#111111;--acct:#fff;--ok:#18794e;--bad:#c0362c;--warn:#9a6400}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15141a;--card:#1f1d26;--ink:#eeecf3;--mut:#a39fb0;--line:#35323f;--acc:#f4f2f7;--acct:#111111;--ok:#5cc998;--bad:#ff8a7f;--warn:#e6b454}}
+:root[data-theme=dark]{--bg:#15141a;--card:#1f1d26;--ink:#eeecf3;--mut:#a39fb0;--line:#35323f;--acc:#f4f2f7;--acct:#111111;--ok:#5cc998;--bad:#ff8a7f;--warn:#e6b454}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 header,main{max-width:980px;margin:0 auto;padding:12px}h1{font-size:19px;margin:4px 0}h2{font-size:16px;margin:0 0 10px}
 nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0}button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;white-space:nowrap}
@@ -24,18 +24,19 @@ label{display:block;font-size:12px;color:var(--mut)}section{display:none}section
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--mut)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut)}
 #msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;max-width:90%;z-index:9}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .logo{filter:invert(1)}}:root[data-theme=dark] .logo{filter:invert(1)}
 </style>
 </head>
 <body>
 <form id="fLogin" class="card" hidden style="max-width:420px;margin:40px auto">
-<h2>Soluna</h2>
+<h2 style="text-align:center"><img class="logo" src="logo.png" alt="Soluna" style="width:100%;max-width:260px"></h2>
 <p><label for="lUsuario">Usuario</label><input id="lUsuario" required autocomplete="username" autocapitalize="none" spellcheck="false"></p>
 <p><label for="lClave">Clave</label><input id="lClave" type="password" required autocomplete="current-password"></p>
 <p id="lError" class="bad"></p><button class="p">Entrar</button>
 </form>
 <div id="app" hidden>
 <header>
-<h1>Soluna</h1>
+<h1><img class="logo" src="logo.png" alt="Soluna" style="height:30px;display:block"></h1>
 <div id="estado" class="mut">Cargando datos…</div>
 <nav id="nav"></nav>
 <div style="max-width:220px"><label for="mes">Mes que estás viendo</label><input type="month" id="mes"></div>
