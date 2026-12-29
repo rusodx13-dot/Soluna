@@ -45,12 +45,11 @@ button.kpi{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;
 <main>
 
 <section id="t-resumen">
+<div class="grid" id="kpis" style="align-items:stretch"></div>
+<div class="card" style="margin-top:12px"><h2>Resultado del mes</h2><div class="scroll"><table id="resultado"></table></div></div>
 <h2 style="font-size:15px;margin:0 0 8px">Stock por clasificación</h2>
 <div class="grid" id="cats" style="align-items:stretch"></div>
 <div class="card" id="catDet" style="margin-top:12px" hidden><h2 id="catTit"></h2><div class="scroll"><table id="tCat"></table></div></div>
-<div class="grid" id="kpis" style="margin-top:12px;align-items:stretch"></div>
-<div class="card" style="margin-top:12px"><h2>Resultado del mes</h2><div class="scroll"><table id="resultado"></table></div></div>
-<div class="card"><h2>Stock bajo</h2><div class="scroll"><table id="bajo"></table></div></div>
 </section>
 
 <section id="t-stock">
@@ -234,7 +233,6 @@ function render(){
   tabla('tCat',['Prenda','>Stock','>Precio'],l.map(p=>{const q=stock(p.id);return `<tr><td>${esc(catAbierta==='Otros'?nombre(p):[p.nombre,p.talle,p.color].filter(Boolean).join(' · ')||nombre(p))}</td><td class="n ${q<=0?'bad':q<=p.minimo?'warn':''}">${q}</td><td class="n">${money(p.precio)}</td></tr>`}),'Todavía no cargaste prendas de esta clasificación.')}
  $('kpis').innerHTML=kpi('Ventas del mes',money(tv))+kpi('Ganancia neta del mes',money(neta),neta<0?'bad':'ok')+kpi('Margen neto',pct(tv?neta/tv*100:NaN))+kpi('Unidades vendidas',sum(ventas,o=>o.cant))+kpi('Stock valuado al costo',money(valCosto))+kpi('Stock a precio de venta',money(valVenta));
  $('resultado').innerHTML=[['Ventas',tv],['− Costo de lo vendido',-cmv],['= Ganancia bruta',tv-cmv],['− Gastos del negocio',-tg],['= Ganancia neta',neta]].map(r=>`<tr><td>${r[0]}</td><td class="n">${money(r[1])}</td></tr>`).join('');
- tabla('bajo',['Prenda','>Quedan'],prods.filter(p=>stock(p.id)<=p.minimo).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n ${stock(p.id)<=0?'bad':'warn'}">${stock(p.id)}</td></tr>`),'No hay prendas con stock bajo.');
  const q=$('buscar').value.toLowerCase();
  tabla('tStock',['Prenda','>Stock','>Costo','>Precio','>Ganancia','>Margen',''],prods.filter(p=>nombre(p).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n">${stock(p.id)}</td><td class="n">${money(p.costo)}</td><td class="n">${money(p.precio)}</td><td class="n">${money(p.precio-p.costo)}</td><td class="n">${pct((p.precio-p.costo)/p.precio*100)}</td><td>${btn('edit',p.id,'Editar')} ${btn('delProd',p.id,'Borrar')}</td></tr>`),'Todavía no hay prendas cargadas.');
  opciones('vProd',prods);opciones('cProd',prods);opciones('xProd',prods);
