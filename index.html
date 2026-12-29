@@ -21,6 +21,7 @@ label{display:block;font-size:12px;color:var(--mut)}section{display:none}section
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.kpi b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.kpi span{font-size:12px;color:var(--mut)}
+button.kpi{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;color:var(--ink)}button.kpi.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}button.kpi i{display:block;margin-top:4px;font-style:normal;font-size:12px;color:var(--mut)}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--mut)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut)}
 #msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;max-width:90%;z-index:9}
@@ -46,6 +47,7 @@ label{display:block;font-size:12px;color:var(--mut)}section{display:none}section
 <section id="t-resumen">
 <h2 style="font-size:15px;margin:0 0 8px">Stock por clasificación</h2>
 <div class="grid" id="cats" style="align-items:stretch"></div>
+<div class="card" id="catDet" style="margin-top:12px" hidden><h2 id="catTit"></h2><div class="scroll"><table id="tCat"></table></div></div>
 <div class="grid" id="kpis" style="margin-top:12px;align-items:stretch"></div>
 <div class="card" style="margin-top:12px"><h2>Resultado del mes</h2><div class="scroll"><table id="resultado"></table></div></div>
 <div class="card"><h2>Stock bajo</h2><div class="scroll"><table id="bajo"></table></div></div>
@@ -163,7 +165,7 @@ label{display:block;font-size:12px;color:var(--mut)}section{display:none}section
 <script>
 const $=id=>document.getElementById(id);
 const S={productos:[],ops:[],mp:[],cfg:{margen:50,saldo:0}};
-let db=null,editId=null,armado=null,ready=new Set(),cached=new Set();
+let db=null,editId=null,armado=null,catAbierta=null,ready=new Set(),cached=new Set();
 const money=n=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2}).format(n||0);
 const pct=n=>isFinite(n)?n.toFixed(1)+'%':'—';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -213,6 +215,7 @@ const btn=(a,id,t)=>`<button type="button" class="s" data-a="${a}" data-id="${es
 const CATS=['Jeans','Shorts','Remeras','Abrigos','Conjuntos'];
 const clave=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/s$/,'');
 const catDe=t=>CATS.find(c=>clave(c)===clave(t))||'Otros';
+$('cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;catAbierta=catAbierta===b.dataset.cat?null:b.dataset.cat;render();if(catAbierta)$('catDet').scrollIntoView({behavior:'smooth',block:'nearest'})});
 const kpi=(t,v,c='')=>`<div class="kpi"><span>${t}</span><b class="${c}">${v}</b></div>`;
 function opciones(id,list){const s=$(id),v=s.value;const h='<option value="">Elegí una prenda</option>'+list.map(p=>`<option value="${esc(p.id)}">${esc(nombre(p))} (${stock(p.id)})</option>`).join('');if(s.innerHTML!==h){s.innerHTML=h;s.value=v}}
 
@@ -224,7 +227,11 @@ function render(){
  const valCosto=sum(prods,p=>Math.max(stock(p.id),0)*p.costo),valVenta=sum(prods,p=>Math.max(stock(p.id),0)*p.precio);
  const porCat=Object.fromEntries([...CATS,'Otros'].map(c=>[c,{u:0,v:0,bajo:0}]));
  for(const p of prods){const c=porCat[catDe(p.tipo)],q=stock(p.id);c.u+=Math.max(q,0);c.v++;if(q<=p.minimo)c.bajo++}
- $('cats').innerHTML=[...CATS,'Otros'].filter(c=>c!=='Otros'||porCat.Otros.v).map(c=>{const x=porCat[c];return `<div class="kpi"><span>${c}</span><b>${x.u} u.</b><span class="${x.bajo?'warn':'mut'}">${x.v?x.v+(x.v===1?' variante':' variantes')+(x.bajo?' · '+x.bajo+' con stock bajo':''):'Sin cargar'}</span></div>`}).join('');
+ $('cats').innerHTML=[...CATS,'Otros'].filter(c=>c!=='Otros'||porCat.Otros.v).map(c=>{const x=porCat[c];return `<button type="button" class="kpi${catAbierta===c?' on':''}" data-cat="${c}" aria-expanded="${catAbierta===c}"><span>${c}</span><b>${x.u} u.</b><span class="${x.bajo?'warn':'mut'}">${x.v?x.v+(x.v===1?' variante':' variantes')+(x.bajo?' · '+x.bajo+' con stock bajo':''):'Sin cargar'}</span><i>${catAbierta===c?'Tocá para cerrar':'Tocá para ver'}</i></button>`}).join('');
+ if(catAbierta&&!(catAbierta in porCat&&(catAbierta!=='Otros'||porCat.Otros.v)))catAbierta=null;
+ $('catDet').hidden=!catAbierta;
+ if(catAbierta){const l=prods.filter(p=>catDe(p.tipo)===catAbierta);$('catTit').textContent=catAbierta+' · '+porCat[catAbierta].u+' u.';
+  tabla('tCat',['Prenda','>Stock','>Precio'],l.map(p=>{const q=stock(p.id);return `<tr><td>${esc(catAbierta==='Otros'?nombre(p):[p.nombre,p.talle,p.color].filter(Boolean).join(' · ')||nombre(p))}</td><td class="n ${q<=0?'bad':q<=p.minimo?'warn':''}">${q}</td><td class="n">${money(p.precio)}</td></tr>`}),'Todavía no cargaste prendas de esta clasificación.')}
  $('kpis').innerHTML=kpi('Ventas del mes',money(tv))+kpi('Ganancia neta del mes',money(neta),neta<0?'bad':'ok')+kpi('Margen neto',pct(tv?neta/tv*100:NaN))+kpi('Unidades vendidas',sum(ventas,o=>o.cant))+kpi('Stock valuado al costo',money(valCosto))+kpi('Stock a precio de venta',money(valVenta));
  $('resultado').innerHTML=[['Ventas',tv],['− Costo de lo vendido',-cmv],['= Ganancia bruta',tv-cmv],['− Gastos del negocio',-tg],['= Ganancia neta',neta]].map(r=>`<tr><td>${r[0]}</td><td class="n">${money(r[1])}</td></tr>`).join('');
  tabla('bajo',['Prenda','>Quedan'],prods.filter(p=>stock(p.id)<=p.minimo).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n ${stock(p.id)<=0?'bad':'warn'}">${stock(p.id)}</td></tr>`),'No hay prendas con stock bajo.');
