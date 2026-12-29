@@ -44,7 +44,9 @@ label{display:block;font-size:12px;color:var(--mut)}section{display:none}section
 <main>
 
 <section id="t-resumen">
-<div class="grid" id="kpis"></div>
+<h2 style="font-size:15px;margin:0 0 8px">Stock por clasificación</h2>
+<div class="grid" id="cats" style="align-items:stretch"></div>
+<div class="grid" id="kpis" style="margin-top:12px;align-items:stretch"></div>
 <div class="card" style="margin-top:12px"><h2>Resultado del mes</h2><div class="scroll"><table id="resultado"></table></div></div>
 <div class="card"><h2>Stock bajo</h2><div class="scroll"><table id="bajo"></table></div></div>
 </section>
@@ -206,6 +208,9 @@ addEventListener('hashchange',()=>ir(location.hash.slice(1)));
 
 const tabla=(id,head,rows,vacio)=>{$(id).innerHTML=rows.length?`<tr>${head.map(h=>`<th${h[0]==='>'?' class="n"':''}>${h.replace('>','')}</th>`).join('')}</tr>`+rows.join(''):`<tr><td class="mut">${vacio}</td></tr>`};
 const btn=(a,id,t)=>`<button type="button" class="s" data-a="${a}" data-id="${esc(id)}">${armado===a+id?'¿Seguro?':t}</button>`;
+const CATS=['Jeans','Shorts','Remeras','Abrigos','Conjuntos'];
+const clave=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/s$/,'');
+const catDe=t=>CATS.find(c=>clave(c)===clave(t))||'Otros';
 const kpi=(t,v,c='')=>`<div class="kpi"><span>${t}</span><b class="${c}">${v}</b></div>`;
 function opciones(id,list){const s=$(id),v=s.value;const h='<option value="">Elegí una prenda</option>'+list.map(p=>`<option value="${esc(p.id)}">${esc(nombre(p))} (${stock(p.id)})</option>`).join('');if(s.innerHTML!==h){s.innerHTML=h;s.value=v}}
 
@@ -215,12 +220,15 @@ function render(){
  const ventas=ops.filter(o=>o.kind==='venta'),gastos=ops.filter(o=>o.kind==='gasto');
  const tv=sum(ventas,o=>o.monto),cmv=sum(ventas,o=>o.cant*o.costoUnit),tg=sum(gastos,o=>o.monto),neta=tv-cmv-tg;
  const valCosto=sum(prods,p=>Math.max(stock(p.id),0)*p.costo),valVenta=sum(prods,p=>Math.max(stock(p.id),0)*p.precio);
+ const porCat=Object.fromEntries([...CATS,'Otros'].map(c=>[c,{u:0,v:0,bajo:0}]));
+ for(const p of prods){const c=porCat[catDe(p.tipo)],q=stock(p.id);c.u+=Math.max(q,0);c.v++;if(q<=p.minimo)c.bajo++}
+ $('cats').innerHTML=[...CATS,'Otros'].filter(c=>c!=='Otros'||porCat.Otros.v).map(c=>{const x=porCat[c];return `<div class="kpi"><span>${c}</span><b>${x.u} u.</b><span class="${x.bajo?'warn':'mut'}">${x.v?x.v+(x.v===1?' variante':' variantes')+(x.bajo?' · '+x.bajo+' con stock bajo':''):'Sin cargar'}</span></div>`}).join('');
  $('kpis').innerHTML=kpi('Ventas del mes',money(tv))+kpi('Ganancia neta del mes',money(neta),neta<0?'bad':'ok')+kpi('Margen neto',pct(tv?neta/tv*100:NaN))+kpi('Unidades vendidas',sum(ventas,o=>o.cant))+kpi('Stock valuado al costo',money(valCosto))+kpi('Stock a precio de venta',money(valVenta));
  $('resultado').innerHTML=[['Ventas',tv],['− Costo de lo vendido',-cmv],['= Ganancia bruta',tv-cmv],['− Gastos del negocio',-tg],['= Ganancia neta',neta]].map(r=>`<tr><td>${r[0]}</td><td class="n">${money(r[1])}</td></tr>`).join('');
  tabla('bajo',['Prenda','>Quedan'],prods.filter(p=>stock(p.id)<=p.minimo).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n ${stock(p.id)<=0?'bad':'warn'}">${stock(p.id)}</td></tr>`),'No hay prendas con stock bajo.');
  const q=$('buscar').value.toLowerCase();
  tabla('tStock',['Prenda','>Stock','>Costo','>Precio','>Ganancia','>Margen',''],prods.filter(p=>nombre(p).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n">${stock(p.id)}</td><td class="n">${money(p.costo)}</td><td class="n">${money(p.precio)}</td><td class="n">${money(p.precio-p.costo)}</td><td class="n">${pct((p.precio-p.costo)/p.precio*100)}</td><td>${btn('edit',p.id,'Editar')} ${btn('delProd',p.id,'Borrar')}</td></tr>`),'Todavía no hay prendas cargadas.');
- $('tipos').innerHTML=[...new Set(prods.map(p=>p.tipo))].map(t=>`<option value="${esc(t)}">`).join('');
+ $('tipos').innerHTML=[...new Set([...CATS,...prods.map(p=>p.tipo)])].map(t=>`<option value="${esc(t)}">`).join('');
  opciones('vProd',prods);opciones('cProd',prods);opciones('xProd',prods);
  const tiposP=[...new Set(prods.map(p=>p.tipo))],hT='<option value="">Todas</option>'+tiposP.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
  if($('aTipo').dataset.h!==hT){const v=$('aTipo').value;$('aTipo').innerHTML=hT;$('aTipo').dataset.h=hT;$('aTipo').value=tiposP.includes(v)?v:''}
