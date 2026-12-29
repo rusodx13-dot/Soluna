@@ -96,6 +96,7 @@ button.kpi{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;
 <section id="t-ventas">
 <form class="card" id="fVenta"><h2>Nueva venta</h2>
 <div class="grid">
+<div><label for="vCat">Clasificación</label><select id="vCat"><option value="">Todas</option><option>Jeans</option><option>Shorts</option><option>Remeras</option><option>Abrigos</option><option>Conjuntos</option></select></div>
 <div><label for="vProd">Prenda</label><select id="vProd"></select></div>
 <div><label for="vCant">Cantidad</label><input type="number" id="vCant" min="1" step="1" value="1"></div>
 <div><label for="vPrecio">Precio unitario $</label><input type="number" id="vPrecio" min="0" step="0.01"></div>
@@ -215,8 +216,11 @@ const CATS=['Jeans','Shorts','Remeras','Abrigos','Conjuntos'];
 const clave=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/s$/,'');
 const catDe=t=>CATS.find(c=>clave(c)===clave(t))||'Otros';
 $('cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;catAbierta=catAbierta===b.dataset.cat?null:b.dataset.cat;render();if(catAbierta)$('catDet').scrollIntoView({behavior:'smooth',block:'nearest'})});
+/* nombre de la primera prenda que quedaría con stock negativo si se borran esas operaciones */
+function quedaNegativo(del){const q={};for(const o of S.ops)if(del.includes(o.id)&&o.prodId)q[o.prodId]=(q[o.prodId]||0)+(o.kind==='venta'?o.cant:-o.cant);
+ const x=Object.keys(q).find(pid=>stock(pid)+q[pid]<0);return x?nombre(prod(x)):null}
 const kpi=(t,v,c='')=>`<div class="kpi"><span>${t}</span><b class="${c}">${v}</b></div>`;
-function opciones(id,list){const s=$(id),v=s.value;const h='<option value="">Elegí una prenda</option>'+list.map(p=>`<option value="${esc(p.id)}">${esc(nombre(p))} (${stock(p.id)})</option>`).join('');if(s.innerHTML!==h){s.innerHTML=h;s.value=v}}
+function opciones(id,list){const s=$(id),v=s.value;const h='<option value="">Elegí una prenda</option>'+list.map(p=>`<option value="${esc(p.id)}">${esc(nombre(p))} (${stock(p.id)})</option>`).join('');if(s.innerHTML!==h){s.innerHTML=h;s.value=v;if(s.selectedIndex<0)s.value=''}}
 
 function render(){
  const prods=[...S.productos].sort((a,b)=>nombre(a).localeCompare(nombre(b)));
@@ -235,7 +239,7 @@ function render(){
  $('resultado').innerHTML=[['Ventas',tv],['− Costo de lo vendido',-cmv],['= Ganancia bruta',tv-cmv],['− Gastos del negocio',-tg],['= Ganancia neta',neta]].map(r=>`<tr><td>${r[0]}</td><td class="n">${money(r[1])}</td></tr>`).join('');
  const q=$('buscar').value.toLowerCase();
  tabla('tStock',['Prenda','>Stock','>Costo','>Precio','>Ganancia','>Margen',''],prods.filter(p=>nombre(p).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n">${stock(p.id)}</td><td class="n">${money(p.costo)}</td><td class="n">${money(p.precio)}</td><td class="n">${money(p.precio-p.costo)}</td><td class="n">${pct((p.precio-p.costo)/p.precio*100)}</td><td>${btn('edit',p.id,'Editar')} ${btn('delProd',p.id,'Borrar')}</td></tr>`),'Todavía no hay prendas cargadas.');
- opciones('vProd',prods);opciones('cProd',prods);opciones('xProd',prods);
+ opciones('vProd',prods.filter(p=>!$('vCat').value||catDe(p.tipo)===$('vCat').value));opciones('cProd',prods);opciones('xProd',prods);
  const tiposP=[...new Set(prods.map(p=>p.tipo))],hT='<option value="">Todas</option>'+tiposP.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
  if($('aTipo').dataset.h!==hT){const v=$('aTipo').value;$('aTipo').innerHTML=hT;$('aTipo').dataset.h=hT;$('aTipo').value=tiposP.includes(v)?v:''}
  tabla('tVentas',['Fecha','Detalle','Medio','>Total','>Ganancia',''],agrupar(ventas).map(({id,ops:l})=>`<tr><td>${fdate(l[0].fecha)}</td><td>${tipoDe(l)==='Cambio'?'<b>Cambio</b><br>':''}${l.map(o=>`<div style="margin:3px 0">${esc(desc(o))}${o.cant>0&&sinDevolver(o)>0?' '+btn('cambio',o.id,'Cambiar'):cambiosDe(o.id).length?' <span class="mut">(cambiada)</span>':''}</div>`).join('')}</td><td>${l[0].medio==='mp'?'Transferencia':'Efectivo'}</td><td class="n">${money(sum(l,o=>o.monto))}</td><td class="n">${money(sum(l,o=>o.monto-o.cant*o.costoUnit))}</td><td>${btn('delVenta',id,'Anular')}</td></tr>`),'Sin ventas este mes.');
@@ -275,8 +279,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  if(a==='cambio'){abrirCambio(id);return}
  if(a==='delVenta'){const l=S.ops.filter(o=>o.kind==='venta'&&(o.lote||o.id)===id),del=l.map(o=>o.id);
   if(l.some(o=>cambiosDe(o.id).length)){msg('Tiene un cambio registrado. Anulá primero el cambio.');render();return}
+  {const n=quedaNegativo(del);if(n){msg(`Stock insuficiente para anular: ya se vendieron unidades de ${n}.`);render();return}}
   if(cambio&&del.includes(cambio.id))cerrarCambio();
   await guardar(()=>encolarTodo([...S.mp.filter(m=>ids(m).some(x=>del.includes(x))).map(m=>({accion:'update',col:'mp',id:m.id,data:{opIds:ids(m).filter(x=>!del.includes(x))}})),...del.map(x=>({accion:'delete',col:'ops',id:x}))]),'Anulado')}
+ if(a==='delOp'){const n=quedaNegativo([id]);if(n){msg(`Stock insuficiente para anular: ya se vendieron unidades de ${n}.`);render();return}}
  if(a==='delOp')await guardar(async()=>{for(const m of S.mp.filter(m=>ids(m).includes(id)))await db.doc('mp/'+m.id).update({opIds:ids(m).filter(x=>x!==id)});await db.doc('ops/'+id).delete()},'Anulado');
  if(a==='delMp')await guardar(()=>db.doc('mp/'+id).delete(),'Movimiento borrado');
  if(a==='desv')await guardar(()=>db.doc('mp/'+id).update({opIds:[]}));
@@ -305,6 +311,7 @@ onSubmit('fProd',async()=>{const base={tipo:$('pTipo').value.trim(),nombre:$('pN
 $('cProd').onchange=()=>{const p=prod($('cProd').value);if(p)$('cCosto').value=p.costo};
 onSubmit('fCompra',async()=>{const id=$('cProd').value,kind=$('cTipo').value,cant=num('cCant'),costo=num('cCosto');
  if(!cant||!Number.isInteger(cant)||(kind==='compra'&&cant<0)){msg('Revisá la cantidad.');return}
+ if(kind==='ajuste'&&prod(id)&&stock(id)+cant<0){msg(`Stock insuficiente: hay ${stock(id)} y el ajuste lo dejaría en negativo.`);return}
  const ok=await guardar(async()=>{await nuevo('ops',{kind,fecha:$('cFecha').value,prodId:id,cant,costoUnit:costo,monto:kind==='compra'?cant*costo:0,medio:kind==='compra'?$('cMedio').value:''});
   if(kind==='compra')await db.doc('productos/'+id).update({costo})},'Stock actualizado');
  if(ok){$('cCant').value='';$('cProd').value='';$('cCosto').value=''}});
@@ -315,7 +322,7 @@ function elegida(avisar){const p=prod($('vProd').value);if(!p)return null;
  const cant=num('vCant'),precio=num('vPrecio'),no=t=>{if(avisar)msg(t);return false};
  if(cant<1||!Number.isInteger(cant))return no('Revisá la cantidad.');
  if($('vPrecio').value===''||precio<0)return no('Poné el precio.');
- const libre=stock(p.id)-enCarro(p.id);if(cant>libre)return no(libre>0?`Solo quedan ${libre} de esa prenda.`:'No queda stock de esa prenda.');
+ const libre=stock(p.id)-enCarro(p.id);if(cant>libre)return no(libre>0?`Stock insuficiente: quedan ${libre} de esa prenda.`:'Stock insuficiente: no quedan unidades de esa prenda.');
  return {prodId:p.id,cant,precio}}
 function cuenta(items){const sub=red2(sum(items,i=>i.cant*i.precio)),d=num('vDesc');
  const desc=red2($('vDescTipo').value==='%'?sub*d/100:d);return {sub,desc,total:red2(sub-desc)}}
@@ -324,13 +331,14 @@ function totalVenta(){const e=elegida(),it=[...carro,...(e?[e]:[])];if(!it.lengt
 function verCarro(){$('tCarro').hidden=!carro.length;
  tabla('tCarro',['Prenda','>Importe',''],carro.map((i,n)=>`<tr><td>${i.cant} × ${esc(nombre(prod(i.prodId)))}</td><td class="n">${money(i.cant*i.precio)}</td><td>${btn('quitar',String(n),'Quitar')}</td></tr>`),'');totalVenta()}
 function limpiarElegida(){$('vProd').value='';$('vPrecio').value='';$('vCant').value=1}
+$('vCat').onchange=()=>{render();if(!$('vProd').value)$('vPrecio').value='';totalVenta()};
 $('vProd').onchange=()=>{const p=prod($('vProd').value);$('vPrecio').value=p?p.precio:'';totalVenta()};
 ['vCant','vPrecio','vDesc','vDescTipo'].forEach(i=>$(i).addEventListener('input',totalVenta));
 $('vAgregar').onclick=()=>{const e=elegida(true);if(e===null)msg('Elegí una prenda.');if(!e)return;carro.push(e);limpiarElegida();verCarro()};
 onSubmit('fVenta',async()=>{const e=elegida(true);if(e===false)return;
  const items=[...carro,...(e?[e]:[])];if(!items.length){msg('Elegí una prenda.');return}
  for(const i of items){const p=prod(i.prodId);if(!p){msg('Una de las prendas ya no existe. Quitala de la lista.');return}
-  if(sum(items.filter(x=>x.prodId===i.prodId),x=>x.cant)>stock(i.prodId)){msg(`No alcanza el stock de ${nombre(p)}.`);return}}
+  if(sum(items.filter(x=>x.prodId===i.prodId),x=>x.cant)>stock(i.prodId)){msg(`Stock insuficiente de ${nombre(p)}.`);return}}
  const c=cuenta(items);if(c.total<0){msg('El descuento es mayor que la venta.');return}
  /* el descuento se reparte en proporción; la última prenda absorbe los centavos */
  const lote=items.length>1?'v'+nuevoId():'';let resta=c.total;
@@ -357,7 +365,7 @@ onSubmit('fCambio',async()=>{const o=cambio&&S.ops.find(x=>x.id===cambio.id),n=p
  if(!o){msg('Esa venta ya no existe.');cerrarCambio();return}if(!n)return;
  if(cant<1||!Number.isInteger(cant)||cant>sinDevolver(o)){msg('Revisá la cantidad.');return}
  if(n.id===o.prodId){msg('Es la misma prenda. Elegí otra.');return}
- if(cant>stock(n.id)){msg(`Solo quedan ${stock(n.id)} de esa prenda.`);return}
+ if(cant>stock(n.id)){msg(`Stock insuficiente: quedan ${stock(n.id)} de esa prenda.`);return}
  const base={kind:'venta',fecha:$('xFecha').value,medio:$('xMedio').value,categoria:'cambio',lote:'c'+nuevoId()};
  const ok=await guardar(()=>encolarTodo([
   {accion:'set',col:'ops',id:nuevoId(),data:{...base,prodId:o.prodId,cant:-cant,costoUnit:o.costoUnit,monto:-red2(cant*pagado()),detalle:o.id}},
