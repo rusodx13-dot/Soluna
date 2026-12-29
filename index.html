@@ -54,16 +54,18 @@ label{display:block;font-size:12px;color:var(--mut)}section{display:none}section
 <section id="t-stock">
 <form class="card" id="fProd"><h2 id="prodTit">Nueva prenda</h2>
 <div class="grid">
-<div><label for="pTipo">Tipo de prenda</label><input id="pTipo" list="tipos" required placeholder="Remera"></div><datalist id="tipos"></datalist>
-<div><label for="pNombre">Modelo (opcional)</label><input id="pNombre"></div>
-<div><label for="pTalle">Talle (varios: S, M, L)</label><input id="pTalle" required></div>
-<div><label for="pColor">Color (varios: negro, blanco)</label><input id="pColor" required></div>
+<div><label for="pTipo">Clasificación</label><select id="pTipo" required><option value="">Elegí una</option><option>Jeans</option><option>Shorts</option><option>Remeras</option><option>Abrigos</option><option>Conjuntos</option></select></div>
+<div><label for="pNombre">Modelo o detalle (opcional)</label><input id="pNombre" placeholder="Campera de cuero"></div>
+<div><label for="pTalle" id="lTalle">Talle (varios: S, M, L)</label><input id="pTalle" required></div>
+<div><label for="pColor" id="lColor">Color (varios: negro, blanco)</label><input id="pColor" required></div>
 <div><label for="pCosto">Costo unitario $</label><input id="pCosto" type="number" min="0" step="0.01" required></div>
 <div><label for="pPrecio">Precio de venta $</label><input id="pPrecio" type="number" min="0" step="0.01" required></div>
 <div><label for="pMin">Avisar si quedan</label><input id="pMin" type="number" min="0" value="1"></div>
+<div class="edit" hidden><label for="pStock">Stock actual</label><input id="pStock" type="number" min="0" step="1"></div>
 <div class="alta"><label for="pCant">Cantidad de cada variante</label><input id="pCant" type="number" min="0" value="0"></div>
 <div class="alta"><label for="pOrigen">Origen del stock</label><select id="pOrigen"><option value="">Ya lo tenía</option><option value="mp">Compra por transferencia de MP</option><option value="efectivo">Compra en efectivo</option></select></div>
 </div>
+<p class="mut" id="avisoEdit" hidden>Los cambios de costo y precio valen para las ventas nuevas; las ya registradas no se modifican.</p>
 <p class="mut" id="sugerido"></p>
 <button class="p" type="submit">Guardar</button> <button type="button" id="pCancel" hidden>Cancelar</button>
 </form>
@@ -228,7 +230,6 @@ function render(){
  tabla('bajo',['Prenda','>Quedan'],prods.filter(p=>stock(p.id)<=p.minimo).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n ${stock(p.id)<=0?'bad':'warn'}">${stock(p.id)}</td></tr>`),'No hay prendas con stock bajo.');
  const q=$('buscar').value.toLowerCase();
  tabla('tStock',['Prenda','>Stock','>Costo','>Precio','>Ganancia','>Margen',''],prods.filter(p=>nombre(p).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(nombre(p))}</td><td class="n">${stock(p.id)}</td><td class="n">${money(p.costo)}</td><td class="n">${money(p.precio)}</td><td class="n">${money(p.precio-p.costo)}</td><td class="n">${pct((p.precio-p.costo)/p.precio*100)}</td><td>${btn('edit',p.id,'Editar')} ${btn('delProd',p.id,'Borrar')}</td></tr>`),'Todavía no hay prendas cargadas.');
- $('tipos').innerHTML=[...new Set([...CATS,...prods.map(p=>p.tipo)])].map(t=>`<option value="${esc(t)}">`).join('');
  opciones('vProd',prods);opciones('cProd',prods);opciones('xProd',prods);
  const tiposP=[...new Set(prods.map(p=>p.tipo))],hT='<option value="">Todas</option>'+tiposP.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
  if($('aTipo').dataset.h!==hT){const v=$('aTipo').value;$('aTipo').innerHTML=hT;$('aTipo').dataset.h=hT;$('aTipo').value=tiposP.includes(v)?v:''}
@@ -255,8 +256,14 @@ function render(){
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const {a,id}=b.dataset;
  if(['delProd','delOp','delVenta','delMp','desv'].includes(a)&&armado!==a+id){armado=a+id;render();setTimeout(()=>{if(armado===a+id){armado=null;render()}},4000);return}
  armado=null;
- if(a==='edit'){const p=prod(id);editId=id;$('prodTit').textContent='Editar prenda';$('pCancel').hidden=false;document.querySelectorAll('.alta').forEach(x=>x.hidden=true);
-  for(const [f,k] of [['pTipo','tipo'],['pNombre','nombre'],['pTalle','talle'],['pColor','color'],['pCosto','costo'],['pPrecio','precio'],['pMin','minimo']])$(f).value=p[k];$('fProd').scrollIntoView({behavior:'smooth'});return}
+ if(a==='edit'){const p=prod(id);if(!p)return;editId=id;$('prodTit').textContent='Editando: '+nombre(p);$('pCancel').hidden=false;$('avisoEdit').hidden=false;
+  document.querySelectorAll('.alta').forEach(x=>x.hidden=true);document.querySelectorAll('.edit').forEach(x=>x.hidden=false);
+  $('lTalle').textContent='Talle';$('lColor').textContent='Color';
+  for(const [f,k] of [['pNombre','nombre'],['pTalle','talle'],['pColor','color'],['pCosto','costo'],['pPrecio','precio'],['pMin','minimo']])$(f).value=p[k];
+  $('pStock').value=stock(p.id);
+  const c=catDe(p.tipo);$('pTipo').value=c==='Otros'?'':c;
+  if(c==='Otros')msg(`Elegí la clasificación de esta prenda (estaba como "${p.tipo}").`);
+  $('fProd').scrollIntoView({behavior:'smooth'});return}
  if(a==='delProd'){const rel=S.ops.filter(o=>o.prodId===id);if(rel.some(o=>o.kind!=='inicial')){msg('Tiene ventas o compras. Anulalas primero.');render();return}
   await guardar(async()=>{for(const o of rel)await db.doc('ops/'+o.id).delete();await db.doc('productos/'+id).delete()},'Prenda borrada')}
  if(a==='quitar'){carro.splice(+id,1);verCarro();return}
@@ -274,11 +281,16 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  render();
 });
 
-function limpiarProd(){editId=null;$('fProd').reset();$('prodTit').textContent='Nueva prenda';$('pCancel').hidden=true;$('sugerido').textContent='';document.querySelectorAll('.alta').forEach(x=>x.hidden=false)}
+function limpiarProd(){editId=null;$('fProd').reset();$('prodTit').textContent='Nueva prenda';$('pCancel').hidden=true;$('avisoEdit').hidden=true;$('sugerido').textContent='';$('lTalle').textContent='Talle (varios: S, M, L)';$('lColor').textContent='Color (varios: negro, blanco)';document.querySelectorAll('.alta').forEach(x=>x.hidden=false);document.querySelectorAll('.edit').forEach(x=>x.hidden=true)}
 $('pCancel').onclick=limpiarProd;
 $('pCosto').oninput=()=>{const d=1-S.cfg.margen/100,c=num('pCosto');$('sugerido').textContent=c&&d>0?`Precio sugerido para ${S.cfg.margen}% de margen: ${money(c/d)}`:''};
 onSubmit('fProd',async()=>{const base={tipo:$('pTipo').value.trim(),nombre:$('pNombre').value.trim(),costo:num('pCosto'),precio:num('pPrecio'),minimo:num('pMin')};
- if(editId){if(await guardar(()=>db.doc('productos/'+editId).update({...base,talle:$('pTalle').value.trim(),color:$('pColor').value.trim()}),'Cambios guardados'))limpiarProd();return}
+ if(editId){const p=prod(editId);if(!p){msg('Esa prenda ya no existe.');limpiarProd();return}
+  const talle=$('pTalle').value.trim(),color=$('pColor').value.trim(),nuevoStock=num('pStock'),dif=nuevoStock-stock(p.id);
+  if(!Number.isInteger(nuevoStock)||nuevoStock<0){msg('Revisá el stock: tiene que ser un número entero, 0 o más.');return}
+  if(S.productos.some(x=>x.id!==p.id&&[x.tipo,x.nombre,x.talle,x.color].join('|').toLowerCase()===[base.tipo,base.nombre,talle,color].join('|').toLowerCase())){msg('Ya hay otra prenda igual con ese talle y color.');return}
+  if(await guardar(async()=>{await db.doc('productos/'+editId).update({...base,talle,color});
+    if(dif)await nuevo('ops',{kind:'ajuste',fecha:hoy(),prodId:p.id,cant:dif,costoUnit:base.costo,monto:0,medio:''})},'Cambios guardados'))limpiarProd();return}
  const lista=id=>$(id).value.split(',').map(x=>x.trim()).filter(Boolean),cant=num('pCant'),medio=$('pOrigen').value,lote='l'+Date.now();let rep=0;
  const ok=await guardar(async()=>{for(const talle of lista('pTalle'))for(const color of lista('pColor')){
   if(S.productos.some(p=>[p.tipo,p.nombre,p.talle,p.color].join('|').toLowerCase()===[base.tipo,base.nombre,talle,color].join('|').toLowerCase())){rep++;continue}
